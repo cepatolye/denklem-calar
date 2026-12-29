@@ -1,4 +1,4 @@
-const C='denklem-calar-v2';
+const C='denklem-calar-v3';
 const F=['./','index.html','manifest.webmanifest','fonts/fonts.css','icons/icon-192.png','icons/icon-512.png',
 'fonts/stix-two-text-greek-400-normal.woff2',
 'fonts/stix-two-text-latin-ext-400-normal.woff2',
