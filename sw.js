@@ -1,5 +1,5 @@
-const C='denklem-calar-v3';
-const F=['./','index.html','manifest.webmanifest','fonts/fonts.css','icons/icon-192.png','icons/icon-512.png',
+const C='denklem-calar-v4';
+const F=['./','index.html','nota-motoru-4.js','manifest.webmanifest','fonts/fonts.css','icons/icon-192.png','icons/icon-512.png',
 'fonts/stix-two-text-greek-400-normal.woff2',
 'fonts/stix-two-text-latin-ext-400-normal.woff2',
 'fonts/stix-two-text-latin-400-normal.woff2',
@@ -19,8 +19,10 @@ const F=['./','index.html','manifest.webmanifest','fonts/fonts.css','icons/icon-
 'fonts/albert-sans-latin-600-normal.woff2',
 'fonts/albert-sans-extra-600-normal.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='paylasim').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-const net=async r=>{const n=await fetch(r);if(n.ok&&n.status===200){const c=await caches.open(C);await c.put(r,n.clone())}return n};
+// 10 MB'lık şarkıcı modeli ayrı bellekte durur, sürüm değişince yeniden inmez
+self.addEventListener('activate',e=>e.waitUntil((async()=>{const M=await caches.open('denklem-model'),m=await caches.match('vokal.bin');if(m&&!await M.match('vokal.bin'))await M.put('vokal.bin',m);
+  for(const k of await caches.keys())if(![C,'paylasim','denklem-model'].includes(k))await caches.delete(k);await self.clients.claim()})()));
+const net=async r=>{const n=await fetch(r);if(n.ok&&n.status===200){const c=await caches.open(r.url?.endsWith('vokal.bin')?'denklem-model':C);await c.put(r,n.clone())}return n};
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
   if(r.method==='POST'&&u.pathname.endsWith('/paylas')){e.respondWith((async()=>{try{const f=(await r.formData()).get('sarki');if(f)await(await caches.open('paylasim')).put('dosya',new Response(f,{headers:{'x-ad':encodeURIComponent(f.name||'')}}))}catch{}return Response.redirect('./?paylas=1',303)})());return}
   if(r.method!=='GET'||u.origin!==location.origin)return;

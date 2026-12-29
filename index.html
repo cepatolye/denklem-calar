@@ -199,12 +199,13 @@ function sing(s,f0,voc,R){ // ham perde eğrisi: saniyede R ölçüm
   let top=-99;for(const x of f0)if(x>top)top=x;s.base=Math.max(s.base,Math.round(top)+5);
   // notalara böl: 130 ms ortalama + histerezis, vibrato nota sayılmasın
   const N=[];for(const p of s.vok){let c=null;for(let i=p.i;i<p.j;i++){let a=0,b=0;for(let q=Math.max(p.i,i-w6);q<=Math.min(p.j-1,i+w6);q++){a+=f0[q];b++}a/=b;
-    if(!c||Math.abs(a-c.n)>.62){c={n:Math.round(a),i,j:i+1};N.push(c)}else c.j=i+1}}
+    if(!c||Math.abs(a-c.n)>.62){c={n:Math.round(a),i,j:i+1,p};N.push(c)}else c.j=i+1}}
   const L=N.filter(x=>x.j-x.i>=.12*R);if(!L.length)return;
   const H={};let tot=0;for(const x of L){const d=(x.j-x.i)/R;H[x.n]=(H[x.n]||0)+d;tot+=d}
-  const ks=Object.keys(H).map(Number).sort((a,b)=>a-b),need=Math.max(.2,Math.min(.6,tot*.004));
-  const edge=q=>{let c=0;for(const k of q){c+=H[k];if(c>=need)return k}return q[0]},lo=edge(ks),hi=edge([...ks].reverse());
-  const at=k=>L.filter(x=>x.n===k).sort((a,b)=>(b.j-b.i)-(a.j-a.i))[0],lg=[...L].filter(x=>x.n>=lo&&x.n<=hi).sort((a,b)=>(b.j-b.i)-(a.j-a.i))[0];
+  const HS={},loud=x=>{let a=0;for(let i=x.i;i<x.j;i+=4)a+=am[i];return a/Math.ceil((x.j-x.i)/4)},sure=L.filter(x=>x.p.d>=.35&&loud(x)>.3);
+  for(const x of sure.length?sure:L)HS[x.n]=(HS[x.n]||0)+(x.j-x.i)/R;const ks=Object.keys(HS).map(Number).sort((a,b)=>a-b),need=Math.max(.2,Math.min(.6,tot*.004));
+  const edge=q=>{let c=0;for(const k of q){c+=HS[k];if(c>=need)return k}return q[0]},lo=edge(ks),hi=edge([...ks].reverse());
+  const at=k=>(sure.length?sure:L).filter(x=>x.n===k).sort((a,b)=>(b.j-b.i)-(a.j-a.i))[0],lg=[...L].filter(x=>x.n>=lo&&x.n<=hi).sort((a,b)=>(b.j-b.i)-(a.j-a.i))[0];
   let vr=0,vd=0,vn=0;for(const x of L)if(x.j-x.i>=.45*R){const m=f0.slice(x.i,x.j),avg=m.map((_,i)=>{let a=0,b=0;for(let q=Math.max(0,i-w12);q<=Math.min(m.length-1,i+w12);q++){a+=m[q];b++}return a/b});let z=0,e=0,pr=0;for(let i=0;i<m.length;i++){const d=m[i]-avg[i];e+=d*d;if(d*pr<0)z++;if(d)pr=d}const hz=z/2/(m.length/R),dep=Math.sqrt(2*e/m.length);if(hz>3.8&&hz<8.5&&dep>.12){vr+=hz;vd+=dep;vn++}}
   s.st={H,lo,hi,tot,lg,low:at(lo),top:at(hi),fav:+Object.entries(H).sort((a,b)=>b[1]-a[1])[0][0],vib:vn?[vr/vn,vd/vn,vn]:null};
 }
@@ -392,13 +393,14 @@ async function list(){const L=(await db('readonly',s=>s.getAll())||[]).sort((a,b
     if(del){const e=document.createElement('button');e.className='sm';e.setAttribute('aria-label',n+' sil');e.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M7 7l1 13h8l1-13M9 7V4h6v3"/></svg>';e.onclick=del;li.append(e)}u.append(li)};
   for(const r of L)row(r.name,r.dur,async()=>{audio();$('dlg').close();await openRec(r)},async()=>{await db('readwrite',s=>s.delete(r.id));list()});
   const d=demo();row(d.name,d.dur,()=>{$('dlg').close();use(demo())})}
+const rate=r=>r.f0&&r.voc?Math.round(r.f0.length/(r.voc.length/22050)/100)*100:r.R||100; // hız kayıttan değil, verinin kendisinden
 async function refine(r){ // ayrılmış ses duruyor; yalnızca perde yeniden ölçülür
-  if(!r.f0||!r.voc||r.R===200)return;try{busy=true;$('work').hidden=false;$('cancel').hidden=true;$('wave').width=1;$('pct').textContent='%0';$('step').textContent='Şarkıcının çizgisi inceltiliyor';
+  if(!r.f0||!r.voc||rate(r)===200)return;try{busy=true;$('work').hidden=false;$('cancel').hidden=true;$('wave').width=1;$('pct').textContent='%0';$('step').textContent='Şarkıcının çizgisi inceltiliyor';
     const M=await motor(),v=Float32Array.from(r.voc,x=>x/32768);let mix=v;if(r.file)try{const b=await ctx.decodeAudioData(await r.file.arrayBuffer()),o=new OfflineAudioContext(1,v.length,22050),q=o.createBufferSource();q.buffer=b;q.connect(o.destination);q.start();mix=(await o.startRendering()).getChannelData(0)}catch{}
-    r.f0=await M.pitch(v,mix,p=>$('pct').textContent='%'+Math.floor(p*100));r.R=200;await save(r)}catch(e){console.warn(e)}
+    r.f0=await M.pitch(v,mix,p=>$('pct').textContent='%'+Math.floor(p*100));r.R=rate(r);await save(r)}catch(e){console.warn(e)}
   busy=false;$('cancel').hidden=false;$('work').hidden=true}
-async function openRec(r){await refine(r);const s=split(r.raw,r.zil,r.name,r.dur);if(r.f0){sing(s,r.f0,r.voc,r.R||100);if(r.voc?.length&&ctx){s.vbuf=ctx.createBuffer(1,r.voc.length,22050);const d=s.vbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=r.voc[i]/32768}}if(r.file)try{s.buf=await ctx.decodeAudioData(await r.file.arrayBuffer())}catch{}use(s,r);if(ctx?.state==='running')start()}
-let engine;const motor=()=>engine??=new Promise((r,j)=>{const s=document.createElement('script');s.src='nota-motoru.js';s.onload=()=>r(NotaMotoru);s.onerror=()=>{engine=null;j(Error('Nota çözücü yüklenemedi. İnterneti kontrol edip tekrar dene.'))};document.head.append(s)});
+async function openRec(r){await refine(r);const s=split(r.raw,r.zil,r.name,r.dur);if(r.f0){sing(s,r.f0,r.voc,rate(r));if(r.voc?.length&&ctx){s.vbuf=ctx.createBuffer(1,r.voc.length,22050);const d=s.vbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=r.voc[i]/32768}}if(r.file)try{s.buf=await ctx.decodeAudioData(await r.file.arrayBuffer())}catch{}use(s,r);if(ctx?.state==='running')start()}
+let engine;const motor=()=>engine??=new Promise((r,j)=>{const s=document.createElement('script');s.src='nota-motoru-4.js';s.onload=()=>r(NotaMotoru);s.onerror=()=>{engine=null;j(Error('Nota çözücü yüklenemedi. İnterneti kontrol edip tekrar dene.'))};document.head.append(s)});
 const rest=()=>new Promise(r=>setTimeout(r,20));
 async function hits(buf,len){ // zil: 7 kHz üstü enerjide ani sıçrama
   const sr=Math.min(44100,buf.sampleRate);if(sr<16000)return[];const o=new OfflineAudioContext(1,Math.ceil(len*sr),sr),s=o.createBufferSource(),f=o.createBiquadFilter();s.buffer=buf;f.type='highpass';f.frequency.value=7000;s.connect(f).connect(o.destination);s.start();
