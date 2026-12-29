@@ -1,5 +1,5 @@
-const C='denklem-calar-v5';
-const F=['./','index.html','nota-motoru-5.js','manifest.webmanifest','fonts/fonts.css','icons/icon-192.png','icons/icon-512.png',
+const C='denklem-calar-v6';
+const F=['./','index.html','nota-motoru-5.js','lame.js','mp3.js','manifest.webmanifest','fonts/fonts.css','icons/icon-192.png','icons/icon-512.png',
 'fonts/stix-two-text-greek-400-normal.woff2',
 'fonts/stix-two-text-latin-ext-400-normal.woff2',
 'fonts/stix-two-text-latin-400-normal.woff2',

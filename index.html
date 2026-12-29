@@ -84,6 +84,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 footer{padding:8px 16px max(14px,env(safe-area-inset-bottom,0px));width:min(1080px,100%);margin:auto}
 #map{display:block;width:100%;height:46px;touch-action:none;cursor:pointer;border-radius:6px}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin-top:8px}
+.two{display:flex}
 .time{color:var(--soft);font-size:13px;white-space:nowrap}
 .lft{display:grid;justify-items:start}
 .eqb{position:relative;height:44px;min-width:44px;margin-left:-11px;padding:0 11px;display:flex;align-items:center;gap:8px;border-radius:22px;font-size:15px}.eqb span{display:none}
@@ -108,7 +109,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
 <footer>
   <canvas id="map" role="slider" tabindex="0" aria-label="Şarkıda konum" aria-valuemin="0"></canvas>
   <div class="bar">
-    <div class="lft"><span class="time" id="time">0:00 / 0:00</span><button class="eqb" id="eqb" aria-label="Ekolayzır" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M6 4v6M6 15v5M12 4v2M12 11v9M18 4v9M18 18v2"/><circle cx="6" cy="12.500" r="2.500"/><circle cx="12" cy="8.500" r="2.500"/><circle cx="18" cy="15.500" r="2.500"/></svg><span>Ekolayzır</span></button></div>
+    <div class="lft"><span class="time" id="time">0:00 / 0:00</span><div class="two"><button class="eqb" id="eqb" aria-label="Ekolayzır" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M6 4v6M6 15v5M12 4v2M12 11v9M18 4v9M18 18v2"/><circle cx="6" cy="12.500" r="2.500"/><circle cx="12" cy="8.500" r="2.500"/><circle cx="18" cy="15.500" r="2.500"/></svg><span>Ekolayzır</span></button><button class="eqb" id="svb" aria-label="Telefona kaydet" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg></button></div></div>
     <div class="mid">
       <button class="sm" id="back" aria-label="Başa sar"><svg class="i" viewBox="0 0 24 24"><path d="M6 5v14M19 5.500 9.500 12l9.500 6.500z"/></svg></button>
       <button class="play" id="play" aria-label="Çal"><svg viewBox="0 0 24 24"><path id="pp" d="M8 4.500v15l12-7.500z"/></svg></button>
@@ -170,8 +171,21 @@ li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li
 .facts{display:grid}.facts>*{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;min-height:48px;border-top:1px solid var(--line);text-align:left;width:100%}
 .facts span{color:var(--soft)}.facts b{font-weight:600;text-align:right}.facts em{font-style:normal;color:var(--vok);min-width:3.2em;text-align:right}
 .go{min-height:52px;border-radius:14px;background:var(--vok);color:#fff;font-weight:600;padding:0 20px}
+.kp{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.kp i{display:block;height:100%;width:100%;background:var(--vok);transform-origin:0 50%;transform:scaleX(0);transition:transform 200ms linear}
+.ka{display:flex;gap:10px}.ka .go{flex:1;display:grid;place-items:center;text-decoration:none}.ka .ghost{margin:0;height:52px;border-radius:14px}.go:disabled{opacity:.5}
+.facts b{overflow-wrap:anywhere}
 dialog{overscroll-behavior:contain}
 </style>
+<dialog id="kdlg" aria-labelledby="kh"><div class="in">
+  <div class="top"><h2 id="kh">Telefona kaydet</h2><button class="sm" id="kclose" aria-label="Kapat"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="note">Şu an nasıl duyuyorsan öyle kaydedilir.</p>
+  <div class="facts" id="kf"></div>
+  <p class="err" id="kerr" role="alert" hidden></p>
+  <div class="kp" id="kp" hidden><i id="kb"></i></div><p class="note" id="ks" role="status" hidden></p>
+  <button class="go" id="kgo">MP3 hazırla</button>
+  <div class="ka" id="ka" hidden><a class="go" id="kdl">Telefona indir</a><button class="ghost" id="ksh">Paylaş</button></div>
+</div></dialog>
+
 <dialog id="sdlg" aria-labelledby="sh"><div class="in">
   <div class="top"><h2 id="sh">Şarkıcı</h2><button class="sm" id="sclose" aria-label="Kapat"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="has" class="in" style="padding:0">
@@ -311,6 +325,8 @@ let ctx,an,spec,vreal,vsyn,vsrc,vmode='g',out,bus={},rev,noise,wave,waveB,origGa
 function audio(){
   if(ctx){if(ctx.state!=='running')ctx.resume();return}
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:.2});
+  graph(eq)}
+function graph(eq){ // aynı bağlantı hem çalarken hem dosyaya kaydederken kurulur
   const lm=createLimiter(ctx);lm.output.connect(ctx.destination);eq.attach(ctx);eq.output.connect(lm.input);
   out=ctx.createGain();out.connect(eq.input);synGain=ctx.createGain();synGain.connect(out);origGain=ctx.createGain();origGain.connect(out);oall=ctx.createGain();oall.connect(origGain);ovok=ctx.createGain();ovok.gain.value=0;ovok.connect(origGain);
   const L=ctx.sampleRate*1.2|0,ir=ctx.createBuffer(2,L,ctx.sampleRate);
@@ -322,7 +338,7 @@ function audio(){
   mk('can','lowpass',7500,.3,.22);mk('yay','lowpass',1900,.4,.3);mk('bas','lowpass',1100,.6,.03);mk('zil','highpass',7000,.6,.08);
   {const g=ctx.createGain(),s=ctx.createGain();g.gain.value=on.vok?1:0;s.gain.value=.12;g.connect(synGain);g.connect(s).connect(rev);vreal=ctx.createGain();vsyn=ctx.createGain();vreal.connect(g);vsyn.connect(g);
     const i=ctx.createGain();for(const[f,q,a]of[[780,6,1],[1180,8,.6],[2850,9,.35]]){const b=ctx.createBiquadFilter(),k=ctx.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=q;k.gain.value=a*2.2;i.connect(b).connect(k).connect(vsyn)}
-    const l=ctx.createBiquadFilter();l.type='lowpass';l.frequency.value=700;i.connect(l).connect(vsyn);bus.vok={i,g};setVoice()}
+    const l=ctx.createBiquadFilter();l.type='lowpass';l.frequency.value=700;i.connect(l).connect(vsyn);bus.vok={i,g};setVoice();setOrig()}
   wave=ctx.createPeriodicWave(new Float32Array(10),new Float32Array([0,1,.32,.1,.2,.03,.02,.07,0,.03]));
   waveB=ctx.createPeriodicWave(new Float32Array(9),new Float32Array([0,1,.75,.6,.45,.3,.2,.12,.08]));
   const nl=ctx.sampleRate*.6|0;noise=ctx.createBuffer(1,nl,ctx.sampleRate);const nd=noise.getChannelData(0);for(let i=0;i<nl;i++)nd[i]=Math.random()*2-1;
@@ -377,9 +393,10 @@ function sched(){
   for(const[k]of V){const L=S[k];while(idx[k]<L.length&&L[idx[k]].t<T+ah){const x=L[idx[k]++];if(!mute&&x.t+t0>ctx.currentTime-.03)voice(k,x,Math.max(ctx.currentTime,x.t+t0))}}
   if(T>=S.dur+.1){if(loop){halt();pos=0;start()}else{halt();pos=S.dur;dirty=true}}
 }
+let rec_=false;
 const play=(b,to,at)=>{const s=ctx.createBufferSource(),g=s.g=ctx.createGain();s.buffer=b;g.gain.value=0;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(1,at+.012);s.connect(g).connect(to);s.start(at,pos);s.onended=()=>g.disconnect();return s};
 const go=()=>{if(loop||pos<S.dur-.05)start();else{media(false);ui()}};
-function start(){if(playing)return;audio();if(fresh){pos=0;fresh=false}if(pos>=S.dur-.05)pos=0;ps=pos;
+function start(){if(playing||rec_)return;audio();if(fresh){pos=0;fresh=false}if(pos>=S.dur-.05)pos=0;ps=pos;
   t0=ctx.currentTime+.08-pos;for(const[k]of V)idx[k]=lb(S[k],pos-.001);
   {const q=S.vok.find(x=>x.t<pos-.001&&x.t+x.d>pos);if(q)phrase(q,ctx.currentTime+.08,pos-q.t)}
   for(const k of['yay','bas'])for(const x of S[k]){if(x.t>=pos-.001)break;const d=x.t+x.d-pos;if(d>.12)voice(k,{...x,d,p:x.n},ctx.currentTime+.08)}
@@ -407,6 +424,22 @@ function level(){ // iki tarafı da -14 LUFS'a getir: S.gs denklem, S.go özgün
   if(S.buf&&!S.go){S.lo=gur(kW(S.buf,S.buf.duration>60?4:1));S.go=g(S.lo,-12,3)}}
 const KC={can:0.089,yay:0.0073,bas:0.064,vok:0.041};
 function setMix(){const m=S.buf?$('mix').value/100:0,c=(a,b)=>Math.sqrt(Math.cos(a*Math.PI/2)*(1-a))*b;if(ctx){if(!S.gs)level();synGain.gain.setTargetAtTime(c(m,S.gs),ctx.currentTime,.03);origGain.gain.setTargetAtTime(S.buf?c(1-m,S.go):0,ctx.currentTime,.03)}}
+
+/* ---------- son halini dosyaya kaydet ---------- */
+async function render(prog){ // çalarken duyulanın aynısı: açık sesler, karışım, ekolayzır
+  audio();halt();const P=.25,sr=ctx.sampleRate,o=new OfflineAudioContext(2,Math.ceil((S.dur+P+1)*sr),sr);
+  const get=()=>[ctx,an,spec,vreal,vsyn,out,bus,rev,noise,wave,waveB,origGain,oall,ovok,synGain,t0,pos],set=a=>{[ctx,an,spec,vreal,vsyn,out,bus,rev,noise,wave,waveB,origGain,oall,ovok,synGain,t0,pos]=a};
+  const own=get(),ix={},all=S.buf&&+$('mix').value>=99;let off;rec_=true;for(const[k]of V)ix[k]=0;
+  const put=b=>{for(const[k]of V)while(ix[k]<S[k].length&&S[k][ix[k]].t<b){const x=S[k][ix[k]++];if(on[k]&&!all&&!(k==='vok'&&vmode==='g'&&S.vbuf))voice(k,x,Math.max(ctx.currentTime,x.t+P))}};
+  const inOff=f=>{const a=get();set(off);try{f()}finally{off=get();set(a)}};
+  try{
+    const q=createEQ();q.setAll(eq.get());q.bypass(eq.bypass());off=[...own];off[0]=o;off[6]={};off[15]=P;off[16]=0;
+    inOff(()=>{graph(q);if(S.vbuf){const v=play(S.vbuf,vreal,P);v.g.connect(ovok)}if(S.buf)play(S.buf,oall,P);put(6)});
+    for(let t=4;t<S.dur+P;t+=4)o.suspend(t).then(()=>{inOff(()=>put(t+6));prog(t/(S.dur+P));o.resume()});
+    const b=await o.startRendering(),a=Math.floor(P*sr),z=Math.min(b.length,Math.ceil((S.dur+P+.8)*sr)),cut=c=>{const d=b.getChannelData(c).slice(a,z),f=Math.min(d.length,sr*.6|0);for(let i=0;i<f;i++)d[d.length-1-i]*=i/f;return d};
+    return{L:cut(0),R:cut(1),sr}
+  }finally{rec_=false;live.clear()}}
+const toMp3=(d,title,prog)=>new Promise((r,j)=>{const w=new Worker('mp3.js');w.onmessage=e=>{if(e.data.blob){r(e.data.blob);w.terminate()}else prog(e.data.p)};w.onerror=()=>{w.terminate();j(Error('MP3 hazırlayıcı açılamadı. İnternete bir kez bağlanıp tekrar dene.'))};w.postMessage({...d,title},[d.L.buffer,d.R.buffer])});
 
 /* ---------- çizim ---------- */
 const cv=$('cv'),g=cv.getContext('2d'),mp=$('map'),mg=mp.getContext('2d');let dpr=1,zoom=true,W=0,H=0,dirty=true,lo=-30,hi=20,mapImg,lastTxt=0;
@@ -624,6 +657,22 @@ function eqDraw(ts){if(!ew)return;const G=eq.get(),k=still.matches?1:1-Math.exp(
 $('ez').onclick=()=>{eqP='Düz';eq.preset(eqP);sel=-1;eqUI()};$('esw').onclick=()=>{eqOn=!eqOn;eq.bypass(!eqOn);eqUI()};
 $('eqb').onclick=()=>{$('edlg').showModal();eqSize();eqUI()};$('eclose').onclick=()=>$('edlg').close();$('edlg').onclick=e=>{if(e.target===$('edlg'))$('edlg').close()};new ResizeObserver(()=>$('edlg').open&&eqSize()).observe(ec);
 try{const o=JSON.parse(localStorage.getItem('dc-ekolayzir'));if(o?.g?.length===10&&o.g.every(Number.isFinite)){o.g.forEach((v,i)=>eq.set(i,Math.max(-12,Math.min(12,v))));eqOn=o.on!==false;eq.bypass(!eqOn);eqP=PN.includes(o.p)?o.p:''}}catch{}eqUI();
+
+/* ---------- kaydet penceresi ---------- */
+let kurl,kfile;
+$('svb').onclick=()=>{const m=S.buf?+$('mix').value:0,x=V.filter(([k])=>!on[k]).map(v=>v[1]),G=eq.get(),e=eq.bypass()||G.every(v=>!v)?'Düz':eqP||'Kendi ayarın';
+  $('kf').innerHTML=[['Ses',m>=99?'Orijinal kayıt':m<1?'Denklemin sesi':`Karışık, %${m} orijinal`],['Kapalı olanlar',x.length?x.join(', '):'yok'],['Ekolayzır',e],['Süre',mmss(S.dur)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('kerr').hidden=$('kp').hidden=$('ks').hidden=$('ka').hidden=true;$('kgo').hidden=$('kgo').disabled=false;$('kdlg').showModal()};
+$('kclose').onclick=()=>{if(!kbusy)$('kdlg').close()};$('kdlg').oncancel=e=>{if(kbusy)e.preventDefault()};
+let kbusy=false;
+$('kgo').onclick=async()=>{if(kbusy||busy)return;kbusy=busy=true;$('kgo').disabled=true;$('kerr').hidden=true;$('kp').hidden=$('ks').hidden=false;wake();const P=(p,t)=>{$('kb').style.transform=`scaleX(${p})`;$('ks').textContent=t+' %'+Math.round(p*100)};P(0,'Ses hazırlanıyor');
+  try{if(on.vok&&V.every(([k])=>k==='vok'||!on[k])&&!S.f0||V.every(([k])=>!on[k]))throw Error('Bütün sesler kapalı, kaydedilecek bir şey yok. En az birini aç.');
+    const n=S.name,d=await render(p=>P(p*.5,'Ses hazırlanıyor')),b=await toMp3(d,n,p=>P(.5+p*.5,'MP3 yapılıyor'));
+    kfile=new File([b],n.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim()+' - Denklem Çalar.mp3',{type:'audio/mpeg'});if(kurl)URL.revokeObjectURL(kurl);kurl=URL.createObjectURL(kfile);
+    $('kdl').href=kurl;$('kdl').download=kfile.name;$('ks').textContent=`Hazır, ${tr(b.size/1048576)} MB`;$('kgo').hidden=true;$('kp').hidden=true;$('ka').hidden=false;$('ksh').hidden=!navigator.canShare?.({files:[kfile]})
+  }catch(e){console.warn(e);$('kerr').textContent=/[ıışğüöç]/.test(e.message)?e.message:'Kaydedilemedi, telefonun belleği yetmemiş olabilir. Başka uygulamaları kapatıp tekrar dene.';$('kerr').hidden=false;$('kp').hidden=$('ks').hidden=true;$('kgo').disabled=false}
+  kbusy=busy=false;unwake()};
+$('ksh').onclick=()=>navigator.share({files:[kfile],title:S.name}).catch(()=>{});
 
 /* ---------- olaylar ---------- */
 $('play').onclick=()=>playing?ctx.state==='running'?halt():ctx.resume():start();$('back').onclick=()=>seek(0);
