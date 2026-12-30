@@ -391,8 +391,9 @@ function graph(eq){ // aynı bağlantı hem çalarken hem dosyaya kaydederken ku
 let hiz=1,ton=0,lat=0;const degis=()=>hiz!==1||ton!==0,gec=()=>(degis()&&gA?lat:0)+(sinMi()?2048/ctx.sampleRate:0);
 /* ---------- kaydı sinüslere çaldır: x(t) = Σ A sin(2πft + φ) ---------- */
 let smode='s',sayi=130;try{smode=localStorage.getItem('dc-denklem')==='c'?'c':'s';sayi=+localStorage.getItem('dc-sinus')||130}catch{}
+const ezgi=(A,pos)=>S.f0&&on.vok?{f0:S.f0,R:S.R,A:A-2048/ctx.sampleRate,pos,hiz,ton}:null;
 const sinMi=()=>!!(S.buf&&sn&&smode==='s'),karis=()=>S.buf?+$('mix').value/100:0;
-async function sinKur(c,dg){await c.audioWorklet.addModule('sinus.js');return new AudioWorkletNode(c,'sinus',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{k:sayi,m:dg?0:karis(),dg}})}
+async function sinKur(c,dg,ez){await c.audioWorklet.addModule('sinus.js');return new AudioWorkletNode(c,'sinus',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{k:sayi,m:dg?0:karis(),dg,ez:ez||null}})}
 function bagla(){kA.disconnect();if(sinMi()){kA.connect(sn);sn.disconnect();sn.connect(origGain)}else kA.connect(origGain);oin.disconnect();vin.disconnect();if(degis()&&gA){oin.connect(gA);gA.disconnect();gA.connect(kA);vin.connect(gB);gB.disconnect();gB.connect(kB)}else{oin.connect(kA);vin.connect(kB)}}
 let gerS;const gerYukle=()=>gerS??=new Promise((r,j)=>{const e=document.createElement('script');e.src='ger.js';e.onload=()=>r(SignalsmithStretch);e.onerror=()=>{gerS=null;j(Error('Hız ve ton parçası yüklenemedi. İnterneti kontrol edip tekrar dene.'))};document.head.append(e)});
 async function gerKur(c){const F=await gerYukle(),A=[];for(let i=0;i<2;i++){const n=await F(c,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});await n.configure({blockMs:100,intervalMs:25,splitComputation:c===ctx});await n.schedule({active:true,semitones:ton-12*Math.log2(hiz),tonalityHz:8000});A.push(n)}return[...A,await A[0].latency()]}
@@ -454,12 +455,12 @@ function sched(){
   if(dn&&T>=son){halt();pos=bol[0];start();return}
   if(T>=S.dur+.1){if(loop){halt();pos=0;start()}else{halt();pos=S.dur;dirty=true}}
 }
-let rec_=false;
+let rec_=false,sezA=[0,0];
 const play=(b,to,at)=>{const s=ctx.createBufferSource(),g=s.g=ctx.createGain();s.buffer=b;s.playbackRate.value=hiz;g.gain.value=0;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(1,at+.012);s.connect(g).connect(to);s.start(at,pos);s.onended=()=>g.disconnect();return s};
 const go=()=>{if(loop||pos<S.dur-.05)start();else{media(false);ui()}};
 function start(){if(playing||rec_)return;audio();if(fresh){pos=0;fresh=false}if(pos>=S.dur-.05)pos=0;ps=pos;
   const G=gec(),A=ctx.currentTime+.08+G;t0=A-pos/hiz;for(const[k]of V)idx[k]=lb(S[k],pos-.001);
-  if(!sinMi())yarim(A);kaynak(A-G);const e=loop&&bol&&pos<bol[1]-.05?A+(bol[1]-pos)/hiz-G:0;if(e)for(const o of[osrc,vsrc,dsrc,bsrc])if(o){o.g.gain.setValueAtTime(1,Math.max(A,e-.015));o.g.gain.linearRampToValueAtTime(0,Math.max(A+.01,e))}
+  if(!sinMi())yarim(A);else sn.port.postMessage({ez:ezgi(A,pos)});sezA=[A,pos];kaynak(A-G);const e=loop&&bol&&pos<bol[1]-.05?A+(bol[1]-pos)/hiz-G:0;if(e)for(const o of[osrc,vsrc,dsrc,bsrc])if(o){o.g.gain.setValueAtTime(1,Math.max(A,e-.015));o.g.gain.linearRampToValueAtTime(0,Math.max(A+.01,e))}
   for(const k of[kA,kB]){k.gain.cancelScheduledValues(0);k.gain.setValueAtTime(G?0:1,ctx.currentTime);if(G)k.gain.setTargetAtTime(1,A-.004-(sinMi()?2048/ctx.sampleRate:0),.003)}
   wake();
   playing=true;sched();tick.postMessage(1);media(true);ui()}
@@ -491,7 +492,7 @@ function setMix(){mxAd();const m=S.buf?$('mix').value/100:0,c=(a,b)=>Math.sqrt(M
 
 /* ---------- son halini dosyaya kaydet ---------- */
 async function render(prog,O={}){ // çalarken duyulanın aynısı: açık sesler, karışım, ekolayzır
-  audio();halt();const kes=O.b?[O.a,O.b]:bol,sonu=O.b?.5:.12,B0=kes?kes[0]:0,B1=kes?kes[1]:S.dur,D=(B1-B0)/hiz,sr=ctx.sampleRate,X=degis()&&gA,sin=O.dogus||sinMi(),o=new OfflineAudioContext(2,Math.ceil((D+1.6)*sr),sr),ger=X?await gerKur(o):[],G=(X?ger[2]:0)+(sin?2048/sr:0),P=.25+G,oS=sin?await sinKur(o,O.dogus&&{...O.dogus,b:P}):null;
+  audio();halt();const kes=O.b?[O.a,O.b]:bol,sonu=O.b?.5:.12,B0=kes?kes[0]:0,B1=kes?kes[1]:S.dur,D=(B1-B0)/hiz,sr=ctx.sampleRate,X=degis()&&gA,sin=O.dogus||sinMi(),o=new OfflineAudioContext(2,Math.ceil((D+1.6)*sr),sr),ger=X?await gerKur(o):[],G=(X?ger[2]:0)+(sin?2048/sr:0),P=.25+G,oS=sin?await sinKur(o,O.dogus&&{...O.dogus,b:P},ezgi(P,B0)):null;
   const get=()=>[ctx,an,spec,vreal,vsyn,out,bus,rev,noise,wave,waveB,origGain,oall,ovok,synGain,t0,pos,odr,obs,ohf,osh,osh2,oin,vin,gA,gB,kA,kB,sn],set=a=>{[ctx,an,spec,vreal,vsyn,out,bus,rev,noise,wave,waveB,origGain,oall,ovok,synGain,t0,pos,odr,obs,ohf,osh,osh2,oin,vin,gA,gB,kA,kB,sn]=a};
   const kay=[osrc,vsrc,dsrc,bsrc],own=get(),ix={},all=S.buf&&(+$('mix').value>=99||sin);let off;rec_=true;for(const[k]of V)ix[k]=lb(S[k],B0-.001);
   const put=b=>{for(const[k]of V)while(ix[k]<S[k].length&&S[k][ix[k]].t<Math.min(kes?B1:1e9,B0+(b-P)*hiz)){const x=S[k][ix[k]++];if(on[k]&&!all&&!(k==='vok'&&vmode==='g'&&S.vbuf))voice(k,sc(x),Math.max(ctx.currentTime,(x.t-B0)/hiz+P))}};
@@ -806,9 +807,9 @@ $('svb').onclick=()=>{kUI();$('kdlg').showModal()};
 document.querySelectorAll('[name=kt]').forEach(q=>q.onchange=()=>{ktur=q.value;kUI();if(ktur==='v')videoYukle().catch(()=>{})});document.querySelectorAll('[name=kd]').forEach(q=>q.onchange=kUI);$('kg').onclick=()=>{kdog=!kdog;kUI()};
 $('kclose').onclick=()=>{if(kbusy){kdur_=true;return}$('kdlg').close()};$('kdlg').oncancel=e=>{if(kbusy){e.preventDefault();kdur_=true}};
 let kbusy=false;
-const dogus=n=>{const e=n*.6,x=n*.7,K=130;return{e,x,K,k:t=>t<n*.08?1:t>=e?K:Math.max(1,Math.round(Math.exp(Math.log(K)*(t-n*.08)/(e-n*.08)))),m:t=>Math.max(0,Math.min(1,(t-e)/(x-e)))}};
+const dogus=n=>{const e=n*.6,x=n*.7,K=130;return{e,x,K,k:t=>t<n*.15?1:t>=e?K:Math.max(1,Math.round(Math.exp(Math.log(K)*(t-n*.15)/(e-n*.15)))),m:t=>Math.max(0,Math.min(1,(t-e)/(x-e)))}};
 async function videoYap(P){await videoYukle();await Promise.all(['italic 600 60px "STIX Two Text"','italic 400 60px "STIX Two Text"','400 60px "STIX Two Text"','600 40px "Albert Sans"','500 13px "Albert Sans"'].map(f=>document.fonts.load(f,'şğıΣφπ x1')));
-  const[a,b]=vAralik(),n=(b-a)/hiz;if(n<1)throw Error('Seçili bölüm video için çok kısa. En az 1 saniye olsun.');const D=dogMu()?dogus(n):null,ses=await render(p=>P(p*.15,'Ses hazırlanıyor'),{a,b,dogus:D&&{e:D.e,x:D.x,K:D.K,s:n*.08}});if(kdur_)throw Error('stop');
+  const[a,b]=vAralik(),n=(b-a)/hiz;if(n<1)throw Error('Seçili bölüm video için çok kısa. En az 1 saniye olsun.');const D=dogMu()?dogus(n):null,ses=await render(p=>P(p*.15,'Ses hazırlanıyor'),{a,b,dogus:D&&{e:D.e,x:D.x,K:D.K,s:n*.15}});if(kdur_)throw Error('stop');
   const bel={},z=zoom,kc=$('kc').getContext('2d');$('kf').hidden=$('kv').hidden=$('kn').hidden=true;$('kc').hidden=false;let kk=0;zoom=false;vkay=true;
   try{return await DenklemVideo.yap({ad:S.name.replace(/[-_]+/g,' ').replace(/ +/g,' ').trim(),alt:S.st?`${span(S.st)}  ·  ${nt(S.st.lo+ton)} – ${nt(S.st.hi+ton)}`:'',ses,sure:n,dogus:D,sayi,sinus:sinMi()&&karis()<.01,
     renk:f=>COL[pen(12*Math.log2(f/440))],nota:f=>nt(Math.round(12*Math.log2(f/440))),ciz:(G,w,h,r,t,A)=>disCiz(G,w,h,r,a+t*hiz,A,t*1000,bel)},(p,cv)=>{if(kk++%3===0||p===1){kc.drawImage(cv,0,0,270,480)}P(.15+p*.85,'Video çiziliyor')},()=>kdur_)}
@@ -826,7 +827,7 @@ $('ksh').onclick=()=>navigator.share({files:[kfile],title:S.name}).catch(()=>{})
 $('play').onclick=()=>playing?ctx.state==='running'?halt():ctx.resume():start();$('back').onclick=()=>seek(0);
 $('loop').onclick=e=>{loop=!loop;$('loop').setAttribute('aria-pressed',loop);if(bol&&playing){halt();start()}};
 let mv=0;$('mix').oninput=()=>{const v=+$('mix').value;if(mv>=99&&v<99&&playing){mv=v;seek(now())}mv=v;setMix()};
-for(const[k]of V)$('v-'+k).onclick=()=>{on[k]=!on[k];$('v-'+k).setAttribute('aria-pressed',on[k]);if(ctx)bus[k].g.gain.setTargetAtTime(on[k]?1:0,ctx.currentTime,.02);setOrig();drawMapBase();dirty=true;
+for(const[k]of V)$('v-'+k).onclick=()=>{on[k]=!on[k];$('v-'+k).setAttribute('aria-pressed',on[k]);if(ctx)bus[k].g.gain.setTargetAtTime(on[k]?1:0,ctx.currentTime,.02);setOrig();if(k==='vok'&&playing&&sinMi())sn.port.postMessage({ez:ezgi(...sezA)});drawMapBase();dirty=true;
   const off=V.filter(([q])=>!on[q]),o=S.buf&&(+$('mix').value>50||sinMi()),nm=V.find(([q])=>q===k)[1],a4=rest5.every(q=>!on[q]);
   say(!o?'':k==='vok'&&!S.vbuf?'Bu kayıtta şarkıcı ayrılmamış.':k==='vok'?(on.vok?'':'Şarkıcı kayıttan çıkarıldı. Söyleme sırası sende.'):S.dbuf?(on.can!==on.yay&&(k==='can'||k==='yay')?'Çan ve yaylılar kayıtta tek parça: ikisini de kapatınca diğer çalgılar susar.':''):a4&&on.vok&&S.vbuf?'Yalnızca şarkıcı çalıyor.':on[k]?'':`${nm} bu kayıtta ayrılmamış. “Ayarlar”dan 4 parçaya ayırabilirsin.`)};
 let sayT;function say(t){clearTimeout(sayT);const e=$('say');e.textContent=t;e.classList.toggle('on',!!t);if(t)sayT=setTimeout(()=>e.classList.remove('on'),4200)}
