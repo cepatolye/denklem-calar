@@ -187,7 +187,11 @@ dialog{overscroll-behavior:contain}
 </style>
 <dialog id="kdlg" aria-labelledby="kh"><div class="in">
   <div class="top"><h2 id="kh">Telefona kaydet</h2><button class="sm" id="kclose" aria-label="Kapat"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <p class="note">Şu an nasıl duyuyorsan öyle kaydedilir.</p>
+  <div class="seg" style="grid-template-columns:1fr 1fr" role="group" aria-label="Ne kaydedilsin"><label><input class="vh" type="radio" name="kt" value="v">Video</label><label><input class="vh" type="radio" name="kt" value="m" checked>MP3</label></div>
+  <p class="note" id="kn"></p>
+  <div id="kv" hidden><div class="seg" id="kd"><label><input class="vh" type="radio" name="kd" value="15">15 sn</label><label><input class="vh" type="radio" name="kd" value="30" checked>30 sn</label><label><input class="vh" type="radio" name="kd" value="60">60 sn</label></div>
+    <button class="sw" id="kg" role="switch" aria-checked="true" style="width:100%;margin:8px 0 0;justify-content:space-between;color:var(--ink)"><span>Tek sinüsten başlasın</span><i></i></button></div>
+  <canvas id="kc" width="270" height="480" hidden aria-hidden="true" style="justify-self:center;height:min(38vh,320px);aspect-ratio:9/16;border-radius:12px;border:1px solid var(--line)"></canvas>
   <div class="facts" id="kf"></div>
   <p class="err" id="kerr" role="alert" hidden></p>
   <div class="kp" id="kp" hidden><i id="kb"></i></div><p class="note" id="ks" role="status" hidden></p>
@@ -388,7 +392,7 @@ let hiz=1,ton=0,lat=0;const degis=()=>hiz!==1||ton!==0,gec=()=>(degis()&&gA?lat:
 /* ---------- kaydı sinüslere çaldır: x(t) = Σ A sin(2πft + φ) ---------- */
 let smode='s',sayi=130;try{smode=localStorage.getItem('dc-denklem')==='c'?'c':'s';sayi=+localStorage.getItem('dc-sinus')||130}catch{}
 const sinMi=()=>!!(S.buf&&sn&&smode==='s'),karis=()=>S.buf?+$('mix').value/100:0;
-async function sinKur(c){await c.audioWorklet.addModule('sinus.js');return new AudioWorkletNode(c,'sinus',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{k:sayi,m:karis()}})}
+async function sinKur(c,dg){await c.audioWorklet.addModule('sinus.js');return new AudioWorkletNode(c,'sinus',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{k:sayi,m:dg?0:karis(),dg}})}
 function bagla(){kA.disconnect();if(sinMi()){kA.connect(sn);sn.disconnect();sn.connect(origGain)}else kA.connect(origGain);oin.disconnect();vin.disconnect();if(degis()&&gA){oin.connect(gA);gA.disconnect();gA.connect(kA);vin.connect(gB);gB.disconnect();gB.connect(kB)}else{oin.connect(kA);vin.connect(kB)}}
 let gerS;const gerYukle=()=>gerS??=new Promise((r,j)=>{const e=document.createElement('script');e.src='ger.js';e.onload=()=>r(SignalsmithStretch);e.onerror=()=>{gerS=null;j(Error('Hız ve ton parçası yüklenemedi. İnterneti kontrol edip tekrar dene.'))};document.head.append(e)});
 async function gerKur(c){const F=await gerYukle(),A=[];for(let i=0;i<2;i++){const n=await F(c,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});await n.configure({blockMs:100,intervalMs:25,splitComputation:c===ctx});await n.schedule({active:true,semitones:ton-12*Math.log2(hiz),tonalityHz:8000});A.push(n)}return[...A,await A[0].latency()]}
@@ -486,23 +490,24 @@ const KC={can:0.089,yay:0.0073,bas:0.064,vok:0.041};
 function setMix(){mxAd();const m=S.buf?$('mix').value/100:0,c=(a,b)=>Math.sqrt(Math.cos(a*Math.PI/2)*(1-a))*b;if(ctx){if(!S.gs)level();if(sinMi()){sn.port.postMessage({m});synGain.gain.setTargetAtTime(0,ctx.currentTime,.03);origGain.gain.setTargetAtTime(S.go,ctx.currentTime,.03);return}synGain.gain.setTargetAtTime(c(m,S.gs),ctx.currentTime,.03);origGain.gain.setTargetAtTime(S.buf?c(1-m,S.go):0,ctx.currentTime,.03)}}
 
 /* ---------- son halini dosyaya kaydet ---------- */
-async function render(prog){ // çalarken duyulanın aynısı: açık sesler, karışım, ekolayzır
-  audio();halt();const B0=bol?bol[0]:0,B1=bol?bol[1]:S.dur,D=(B1-B0)/hiz,sr=ctx.sampleRate,X=degis()&&gA,sin=sinMi(),o=new OfflineAudioContext(2,Math.ceil((D+1.6)*sr),sr),ger=X?await gerKur(o):[],oS=sin?await sinKur(o):null,G=(X?ger[2]:0)+(sin?2048/sr:0),P=.25+G;
+async function render(prog,O={}){ // çalarken duyulanın aynısı: açık sesler, karışım, ekolayzır
+  audio();halt();const kes=O.b?[O.a,O.b]:bol,sonu=O.b?.5:.12,B0=kes?kes[0]:0,B1=kes?kes[1]:S.dur,D=(B1-B0)/hiz,sr=ctx.sampleRate,X=degis()&&gA,sin=O.dogus||sinMi(),o=new OfflineAudioContext(2,Math.ceil((D+1.6)*sr),sr),ger=X?await gerKur(o):[],G=(X?ger[2]:0)+(sin?2048/sr:0),P=.25+G,oS=sin?await sinKur(o,O.dogus&&{...O.dogus,b:P}):null;
   const get=()=>[ctx,an,spec,vreal,vsyn,out,bus,rev,noise,wave,waveB,origGain,oall,ovok,synGain,t0,pos,odr,obs,ohf,osh,osh2,oin,vin,gA,gB,kA,kB,sn],set=a=>{[ctx,an,spec,vreal,vsyn,out,bus,rev,noise,wave,waveB,origGain,oall,ovok,synGain,t0,pos,odr,obs,ohf,osh,osh2,oin,vin,gA,gB,kA,kB,sn]=a};
   const kay=[osrc,vsrc,dsrc,bsrc],own=get(),ix={},all=S.buf&&(+$('mix').value>=99||sin);let off;rec_=true;for(const[k]of V)ix[k]=lb(S[k],B0-.001);
-  const put=b=>{for(const[k]of V)while(ix[k]<S[k].length&&S[k][ix[k]].t<Math.min(bol?B1:1e9,B0+(b-P)*hiz)){const x=S[k][ix[k]++];if(on[k]&&!all&&!(k==='vok'&&vmode==='g'&&S.vbuf))voice(k,sc(x),Math.max(ctx.currentTime,(x.t-B0)/hiz+P))}};
+  const put=b=>{for(const[k]of V)while(ix[k]<S[k].length&&S[k][ix[k]].t<Math.min(kes?B1:1e9,B0+(b-P)*hiz)){const x=S[k][ix[k]++];if(on[k]&&!all&&!(k==='vok'&&vmode==='g'&&S.vbuf))voice(k,sc(x),Math.max(ctx.currentTime,(x.t-B0)/hiz+P))}};
   const inOff=f=>{const a=get();set(off);try{f()}finally{off=get();set(a)}};
+  const sm=smode;if(O.dogus)smode='s';
   try{
     const q=createEQ();q.setAll(eq.get());q.bypass(eq.bypass());off=[...own];off[0]=o;off[6]={};off[15]=P;off[16]=B0;off[24]=ger[0];off[25]=ger[1];off[28]=oS;
     inOff(()=>{graph(q);if(!all&&B0)yarim(P);kaynak(P-G);put(6)});
     for(let t=4;t<D+P;t+=4)o.suspend(t).then(()=>{inOff(()=>put(t+6));prog(t/(D+P));o.resume()});
-    const b=await o.startRendering(),a=Math.floor(P*sr),z=Math.min(b.length,Math.ceil((D+P+(bol?.12:.8))*sr)),cut=c=>{const d=b.getChannelData(c).slice(a,z),f=Math.min(d.length,sr*(bol?.12:.6)|0);if(B0)for(let i=0;i<480;i++)d[i]*=i/480;for(let i=0;i<f;i++)d[d.length-1-i]*=i/f;return d};
+    const b=await o.startRendering(),a=Math.floor(P*sr),z=Math.min(b.length,Math.ceil((D+P+(kes?.12:.8))*sr)),cut=c=>{const d=b.getChannelData(c).slice(a,z),f=Math.min(d.length,sr*(kes?sonu:.6)|0);if(B0)for(let i=0;i<480;i++)d[i]*=i/480;for(let i=0;i<f;i++)d[d.length-1-i]*=i/f;return d};
     return{L:cut(0),R:cut(1),sr}
-  }finally{rec_=false;live.clear();[osrc,vsrc,dsrc,bsrc]=kay}}
+  }finally{smode=sm;rec_=false;live.clear();[osrc,vsrc,dsrc,bsrc]=kay}}
 const toMp3=(d,title,prog)=>new Promise((r,j)=>{const w=new Worker('mp3.js');w.onmessage=e=>{if(e.data.blob){r(e.data.blob);w.terminate()}else prog(e.data.p)};w.onerror=()=>{w.terminate();j(Error('MP3 hazırlayıcı açılamadı. İnternete bir kez bağlanıp tekrar dene.'))};w.postMessage({...d,title},[d.L.buffer,d.R.buffer])});
 
 /* ---------- çizim ---------- */
-const cv=$('cv'),g=cv.getContext('2d'),mp=$('map'),mg=mp.getContext('2d');let dpr=1,zoom=true,W=0,H=0,dirty=true,lo=-30,hi=20,mapImg,lastTxt=0;
+const cv=$('cv');let g=cv.getContext('2d');const mp=$('map'),mg=mp.getContext('2d');let dpr=1,zoom=true,W=0,H=0,dirty=true,lo=-30,hi=20,mapImg,lastTxt=0;
 function size(){const r=Math.min(3,devicePixelRatio||1);for(const c of[cv,mp]){const b=c.getBoundingClientRect();c.width=b.width*r;c.height=b.height*r;}dpr=r;W=cv.clientWidth;H=cv.clientHeight;lo=null;drawMapBase();dirty=true}
 const ro=new ResizeObserver(size);ro.observe(cv);ro.observe(mp);for(const c of[cv,mp])c.addEventListener('contextrestored',size);
 const Y=(k,x,u)=>k==='vok'?S.f0[Math.min(x.j-1,x.i+Math.max(0,Math.round(u*S.R)))]:k==='can'?x.n+(x.p-x.n)*Math.exp(-390*u):k==='yay'?x.n+.17*Math.sin(8*Math.PI*u):k==='bas'?x.n+(x.p-x.n)*Math.exp(-16*u)+.12*Math.sin(3*Math.PI*u):S.base+6*Math.exp(-11*u);
@@ -510,9 +515,9 @@ const pen=n=>n<-14?'bas':n<-2?'yay':n<12?'can':'zil'; // sahipsiz seslerin bölg
 /* canlı tayf: çeyrek yarım ses aralıklı 480 göz (y = −54…66), hızlı çıkar yavaş iner, tepe çizgisi asılı kalır */
 const GC=480,GN=-54,KS=V.map(v=>v[0]),lv=new Float32Array(GC),pk=new Float32Array(GC),hd=new Float32Array(GC),tg=new Float32Array(GC),ow=new Float32Array(GC),oc=new Uint8Array(GC);
 const CF=Float32Array.from(lv,(_,c)=>440*2**((GN+c/4)/12)),ZC=Array.from(lv,(_,c)=>COL[pen(GN+c/4)]),HM=[[0,1],[12,.75],[19.02,.6],[24,.5],[27.86,.4],[31.02,.35]];
-let agc=0,mts=0,alive=false;
+let agc=0,mts=0,alive=false,saat=null;
 function meter(own){
-  const ts=performance.now(),dt=Math.min(.1,(ts-mts)/1000);mts=ts;tg.fill(0);let top=0;
+  const ts=saat??performance.now(),dt=Math.min(.1,(ts-mts)/1000);mts=ts;tg.fill(0);let top=0;
   if(playing&&an){const val=(d,n)=>Math.max(0,(d+n*.2+agc+80)/56);
     an.forEach((a,q)=>{const s=spec[q],bw=ctx.sampleRate/a.fftSize;a.getFloatFrequencyData(s);
       // zemin: tayfın kendisi, biraz kısılmış
@@ -580,6 +585,11 @@ function draw(T){
   const f=g.createLinearGradient(L+2,0,L+46,0);f.addColorStop(0,'#f7f8f5');f.addColorStop(1,'#f7f8f500');g.fillStyle=f;for(const[s,e]of[[24,y0-2],[y0+2,H]])if(e>s)g.fillRect(L+2,s,44,e-s);
   for(const[k,q]of dots){g.fillStyle=COL[k];g.globalAlpha=.16;g.beginPath();g.arc(PX,q,11,0,TAU);g.fill();g.globalAlpha=1;g.beginPath();g.arc(PX,q,5.5,0,TAU);g.fill()}
 }
+function disCiz(G,w,h,r,T,A,ms,k){ // aynı grafik, videonun karesine; k: kare belleği
+  const o=[g,W,H,dpr,lo,hi,an,spec,playing,agc,mts,saat,alive];
+  if(!k.v){k.v=[null,20,0,ms-33];for(const a of[lv,pk,hd,ow])a.fill(0)}
+  try{g=G;W=w;H=h;dpr=r;[lo,hi,agc,mts]=k.v;an=A;spec=k.s??=A.map(a=>new Float32Array(a.frequencyBinCount));playing=true;saat=ms;G.setTransform(1,0,0,1,0,0);draw(T);k.v=[lo,hi,agc,mts]}
+  finally{[g,W,H,dpr,lo,hi,an,spec,playing,agc,mts,saat,alive]=o}}
 function chord(ns){const s=[...new Set(ns.map(n=>((n+69)%12+12)%12))];if(!s.length)return'';
   if(s.length>2)for(const[q,w]of[[[0,4,7],' maj'],[[0,3,7],' min']])for(const r of s)if(q.every(i=>s.includes((r+i)%12))&&s.length<=4)return nn(r)+w;
   return s.length>3?s.length+' ses':s.map(nn).join(' ')}
@@ -620,8 +630,8 @@ function drawMapBase(){const w=mp.clientWidth,h=mp.clientHeight;if(!w)return;map
   if(S.f0){c.globalAlpha=on.vok?1:.12;c.fillStyle=COL.vok;const q=Math.max(1,S.dur*S.R/w/3|0);for(let i=0;i<S.f0.length;i+=q){const n=S.f0[i];if(n===n)c.fillRect(i/S.R/S.dur*w,4+(b-n)/(b-a||1)*(h-10),.8,1.6)}}}
 function drawMap(T){const w=mp.clientWidth,h=mp.clientHeight,x=T/S.dur*w;mg.setTransform(dpr,0,0,dpr,0,0);mg.clearRect(0,0,w,h);if(mapImg)mg.drawImage(mapImg,0,0,w,h);mg.fillStyle='rgb(247 248 245/.68)';mg.fillRect(x,0,w-x,h);if(bol){const a=bol[0]/S.dur*w,b=bol[1]/S.dur*w;mg.fillStyle='rgb(247 248 245/.72)';mg.fillRect(0,0,a,h);mg.fillRect(b,0,w-b,h);mg.fillStyle='#15171a';mg.fillRect(a,h-2,b-a,2);for(const[q,y]of[[a,1],[b,-1]]){mg.fillRect(Math.min(w-3,Math.max(0,q-(y<0?3:0))),8,3,h-8);mg.beginPath();mg.moveTo(q,h-13);mg.lineTo(q+9*y,h);mg.lineTo(q,h);mg.fill()}}
   mg.fillStyle='#15171a';mg.fillRect(Math.min(w-2,Math.max(0,x-1)),0,2,h);mg.beginPath();mg.arc(Math.min(w-4.5,Math.max(4.5,x)),4.5,4.5,0,TAU);mg.fill()}
-function frame(ts){requestAnimationFrame(frame);if($('edlg').open&&(playing||alive||eqa))eqDraw(ts);if((!playing&&!dirty&&!alive)||!W)return;const T=now();draw(T);drawMap(T);if(dirty||playing&&ts-lastTxt>90){text(T);lastTxt=ts}dirty=again;again=false}
-let again=false;requestAnimationFrame(frame);document.fonts?.ready.then(()=>dirty=true);
+function frame(ts){requestAnimationFrame(frame);if(vkay)return;if($('edlg').open&&(playing||alive||eqa))eqDraw(ts);if((!playing&&!dirty&&!alive)||!W)return;const T=now();draw(T);drawMap(T);if(dirty||playing&&ts-lastTxt>90){text(T);lastTxt=ts}dirty=again;again=false}
+let again=false,vkay=false;requestAnimationFrame(frame);document.fonts?.ready.then(()=>dirty=true);
 
 /* ---------- şarkıyı yükle / sakla ---------- */
 const ttl=n=>{$('title').textContent=n;$('title').classList.toggle('long',n.length>26)};
@@ -780,19 +790,36 @@ document.querySelectorAll('[name=dm]').forEach(x=>x.onchange=()=>{const p=playin
 $('sn1').oninput=()=>{sayi=SK[$('sn1').value];sn?.port.postMessage({k:sayi});try{localStorage.setItem('dc-sinus',sayi)}catch{}snUI();if(karis()>=.99){$('mix').value=0;mv=0;setMix();say('Denklemin sesine geçtim, farkı duy diye.')}};
 
 /* ---------- kaydet penceresi ---------- */
-let kurl,kfile;
-$('svb').onclick=()=>{const m=S.buf?+$('mix').value:0,x=V.filter(([k])=>!on[k]).map(v=>v[0]==='zil'&&S.dbuf?'Davul':v[1]),G=eq.get(),e=eq.bypass()||G.every(v=>!v)?'Düz':eqP||'Kendi ayarın';
-  $('kf').innerHTML=[['Ses',m>=99?'Orijinal kayıt':m<1?'Denklemin sesi'+(sinMi()?`, ${sayi} sinüs`:''):`Karışık, %${m} orijinal`],['Kapalı olanlar',x.length?x.join(', '):'yok'],['Ekolayzır',e],...(degis()?[['Hız ve ton',`%${Math.round(hiz*100)}, ${tonAd(ton).toLowerCase()}`]]:[]),['Süre',bol?`${mmss((bol[1]-bol[0])/hiz)} (yalnız seçili bölüm)`:mmss(S.dur/hiz)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('kerr').hidden=$('kp').hidden=$('ks').hidden=$('ka').hidden=true;$('kgo').hidden=$('kgo').disabled=false;$('kdlg').showModal()};
-$('kclose').onclick=()=>{if(!kbusy)$('kdlg').close()};$('kdlg').oncancel=e=>{if(kbusy)e.preventDefault()};
+let kurl,kfile,ktur='m',kdog=true,kdur_=false,vyuk;
+const videoYukle=()=>vyuk??=(async()=>{for(const f of['mp4.js','video.js'])await new Promise((r,j)=>{const e=document.createElement('script');e.src=f;e.onload=r;e.onerror=()=>{vyuk=null;j(Error('Video parçası yüklenemedi. İnterneti kontrol edip tekrar dene.'))};document.head.append(e)})})();
+const dogMu=()=>kdog&&!!S.buf&&!!sn&&on.vok+on.can+on.yay+on.bas+on.zil>0;
+function vAralik(){const n=+document.querySelector('[name=kd]:checked').value*hiz;if(bol){const e=Math.min(bol[1],bol[0]+n);return[bol[0],e]}const a=Math.max(0,Math.min(now(),S.dur-Math.min(n,S.dur)));return[a,Math.min(S.dur,a+n)]}
+function kUI(){const v=ktur==='v',m=S.buf?+$('mix').value:0,G=eq.get(),x=V.filter(([k])=>!on[k]).map(q=>q[0]==='zil'&&S.dbuf?'Davul':q[1]),e=eq.bypass()||G.every(q=>!q)?'Düz':eqP||'Kendi ayarın',[a,b]=vAralik(),D=dogMu()&&v;
+  document.querySelectorAll('[name=kt]').forEach(q=>q.checked=q.value===ktur);$('kv').hidden=!v;$('kn').hidden=false;$('kg').hidden=!S.buf||!sn;$('kg').setAttribute('aria-checked',kdog);$('kgo').textContent=v?'Videoyu hazırla':'MP3 hazırla';
+  $('kn').textContent=v?(D?'Dikey video. Önce tek bir sinüs duyulur, çoğaldıkça şarkı ortaya çıkar.':'Dikey video. Ses şu an nasıl duyuyorsan öyle olur.'):'Şu an nasıl duyuyorsan öyle kaydedilir.';
+  const F=v?[['Şarkının neresi',`${mmss(a)} – ${mmss(b)}${bol?' (seçili bölüm)':''}`],...(D?[]:[['Ses',m>=99?'Orijinal kayıt':m<1?'Denklemin sesi':`Karışık, %${m} orijinal`]])]
+    :[['Ses',m>=99?'Orijinal kayıt':m<1?'Denklemin sesi'+(sinMi()?`, ${sayi} sinüs`:''):`Karışık, %${m} orijinal`]];
+  F.push(['Kapalı olanlar',x.length?x.join(', '):'yok'],['Ekolayzır',e]);if(degis())F.push(['Hız ve ton',`%${Math.round(hiz*100)}, ${tonAd(ton).toLowerCase()}`]);if(!v)F.push(['Süre',bol?`${mmss((bol[1]-bol[0])/hiz)} (yalnız seçili bölüm)`:mmss(S.dur/hiz)]);
+  $('kf').innerHTML=F.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');$('kerr').hidden=$('kp').hidden=$('ks').hidden=$('ka').hidden=$('kc').hidden=true;$('kf').hidden=false;$('kgo').hidden=$('kgo').disabled=false}
+const kilit=b=>{for(const q of document.querySelectorAll('[name=kt],[name=kd]'))q.disabled=b;$('kg').disabled=b};
+$('svb').onclick=()=>{kUI();$('kdlg').showModal()};
+document.querySelectorAll('[name=kt]').forEach(q=>q.onchange=()=>{ktur=q.value;kUI();if(ktur==='v')videoYukle().catch(()=>{})});document.querySelectorAll('[name=kd]').forEach(q=>q.onchange=kUI);$('kg').onclick=()=>{kdog=!kdog;kUI()};
+$('kclose').onclick=()=>{if(kbusy){kdur_=true;return}$('kdlg').close()};$('kdlg').oncancel=e=>{if(kbusy){e.preventDefault();kdur_=true}};
 let kbusy=false;
-$('kgo').onclick=async()=>{if(kbusy||busy)return;kbusy=busy=true;$('kgo').disabled=true;$('kerr').hidden=true;$('kp').hidden=$('ks').hidden=false;wake();const P=(p,t)=>{$('kb').style.transform=`scaleX(${p})`;$('ks').textContent=t+' %'+Math.round(p*100)};P(0,'Ses hazırlanıyor');
-  try{if(on.vok&&V.every(([k])=>k==='vok'||!on[k])&&!S.f0||V.every(([k])=>!on[k]))throw Error('Bütün sesler kapalı, kaydedilecek bir şey yok. En az birini aç.');
-    const n=S.name,d=await render(p=>P(p*.5,'Ses hazırlanıyor')),b=await toMp3(d,n,p=>P(.5+p*.5,'MP3 yapılıyor'));
-    kfile=new File([b],n.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim()+' - Denklem Çalar.mp3',{type:'audio/mpeg'});if(kurl)URL.revokeObjectURL(kurl);kurl=URL.createObjectURL(kfile);
+const dogus=n=>{const e=n*.6,x=n*.7,K=130;return{e,x,K,k:t=>t<n*.08?1:t>=e?K:Math.max(1,Math.round(Math.exp(Math.log(K)*(t-n*.08)/(e-n*.08)))),m:t=>Math.max(0,Math.min(1,(t-e)/(x-e)))}};
+async function videoYap(P){await videoYukle();await Promise.all(['italic 600 60px "STIX Two Text"','italic 400 60px "STIX Two Text"','400 60px "STIX Two Text"','600 40px "Albert Sans"','500 13px "Albert Sans"'].map(f=>document.fonts.load(f,'şğıΣφπ x1')));
+  const[a,b]=vAralik(),n=(b-a)/hiz;if(n<1)throw Error('Seçili bölüm video için çok kısa. En az 1 saniye olsun.');const D=dogMu()?dogus(n):null,ses=await render(p=>P(p*.15,'Ses hazırlanıyor'),{a,b,dogus:D&&{e:D.e,x:D.x,K:D.K,s:n*.08}});if(kdur_)throw Error('stop');
+  const bel={},z=zoom,kc=$('kc').getContext('2d');$('kf').hidden=$('kv').hidden=$('kn').hidden=true;$('kc').hidden=false;let kk=0;zoom=false;vkay=true;
+  try{return await DenklemVideo.yap({ad:S.name.replace(/[-_]+/g,' ').replace(/ +/g,' ').trim(),alt:S.st?`${span(S.st)}  ·  ${nt(S.st.lo+ton)} – ${nt(S.st.hi+ton)}`:'',ses,sure:n,dogus:D,sayi,sinus:sinMi()&&karis()<.01,
+    renk:f=>COL[pen(12*Math.log2(f/440))],nota:f=>nt(Math.round(12*Math.log2(f/440))),ciz:(G,w,h,r,t,A)=>disCiz(G,w,h,r,a+t*hiz,A,t*1000,bel)},(p,cv)=>{if(kk++%3===0||p===1){kc.drawImage(cv,0,0,270,480)}P(.15+p*.85,'Video çiziliyor')},()=>kdur_)}
+  finally{vkay=false;zoom=z;for(const q of[lv,pk,hd,ow])q.fill(0);dirty=true}}
+$('kgo').onclick=async()=>{if(kbusy||busy)return;kbusy=busy=true;kdur_=false;kilit(true);$('kgo').disabled=true;$('kerr').hidden=true;$('kp').hidden=$('ks').hidden=false;wake();let b0;const P=(p,t)=>{b0??=performance.now();const e=(performance.now()-b0)/1000;$('kb').style.transform=`scaleX(${p})`;$('ks').textContent=t+' %'+Math.round(p*100)+(ktur==='v'&&p>.22&&p<.97?`, yaklaşık ${Math.max(1,Math.ceil(e/p*(1-p)))} sn`:'')};P(0,'Ses hazırlanıyor');
+  try{if(on.vok&&V.every(([k])=>k==='vok'||!on[k])&&!S.f0||V.every(([k])=>!on[k]))throw Error('Bütün sesler kapalı, kaydedilecek bir şey yok. En az birini aç.');halt();
+    const n=S.name,v=ktur==='v',b=v?await videoYap(P):await toMp3(await render(p=>P(p*.5,'Ses hazırlanıyor')),n,p=>P(.5+p*.5,'MP3 yapılıyor'));
+    kfile=new File([b],n.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim()+' - Denklem Çalar.'+(v?'mp4':'mp3'),{type:v?'video/mp4':'audio/mpeg'});if(kurl)URL.revokeObjectURL(kurl);kurl=URL.createObjectURL(kfile);
     $('kdl').href=kurl;$('kdl').download=kfile.name;$('ks').textContent=`Hazır, ${tr(b.size/1048576)} MB`;$('kgo').hidden=true;$('kp').hidden=true;$('ka').hidden=false;$('ksh').hidden=!navigator.canShare?.({files:[kfile]})
-  }catch(e){console.warn(e);$('kerr').textContent=/[ıışğüöç]/.test(e.message)?e.message:'Kaydedilemedi, telefonun belleği yetmemiş olabilir. Başka uygulamaları kapatıp tekrar dene.';$('kerr').hidden=false;$('kp').hidden=$('ks').hidden=true;$('kgo').disabled=false}
-  kbusy=busy=false;unwake()};
+  }catch(e){if(e.message==='stop')kUI();else{console.warn(e);$('kerr').textContent=/[ıışğüöç]/.test(e.message)?e.message:ktur==='v'?'Video yapılamadı. Daha kısa bir süre seçip tekrar dene.':'Kaydedilemedi, telefonun belleği yetmemiş olabilir. Başka uygulamaları kapatıp tekrar dene.';$('kerr').hidden=false;$('kp').hidden=$('ks').hidden=$('kc').hidden=true;$('kf').hidden=$('kn').hidden=false;$('kv').hidden=ktur!=='v';$('kgo').disabled=false}}
+  kbusy=busy=false;kilit(false);unwake()};
 $('ksh').onclick=()=>navigator.share({files:[kfile],title:S.name}).catch(()=>{});
 
 /* ---------- olaylar ---------- */
