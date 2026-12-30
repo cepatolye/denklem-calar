@@ -1,7 +1,9 @@
 # Denklem Çalar
 
-Seçtiğin şarkıyı notalara ayırır, matematik denklemleriyle çizer ve yeniden çalar. Şarkıcının sesini müzikten ayırıp perdesini saniyede 100 ölçümle çizer; kaç oktav gezdiğini, en tiz ve en pes notasını gösterir.
+Seçtiğin şarkıyı notalara ayırır, matematik denklemleriyle çizer ve yeniden çalar. Şarkıcının sesini müzikten ayırıp perdesini saniyede 200 ölçümle çizer; kaç oktav gezdiğini, en tiz ve en pes notasını gösterir.
 
+- Şarkıyı istersen 4 parçaya ayırır: şarkıcı, davul, bas, diğer çalgılar
+- Hız ve ton değiştirme, bölüm tekrarı, akor tahmini
 - MP3, WAV, M4A, MIDI açar; başka uygulamadan "Paylaş" ile de şarkı alır
 - Her şey telefonda çalışır, şarkı hiçbir yere gönderilmez
 - İlk kullanımdan sonra internetsiz çalışır
@@ -11,7 +13,8 @@ Kurulum: https://cepatolye.github.io/denklem-calar/ adresini Chrome'da aç, ⋮ 
 ## Kullanılan açık kaynak parçalar
 
 - Spotify Basic Pitch (Apache 2.0): nota çözücü
-- Deezer Spleeter (MIT): vokal ayırma modeli, 8 bite indirgenmiş ağırlıklar
+- Deezer Spleeter (MIT): şarkıcı, davul ve bas ayırma modelleri, 8 bite indirgenmiş ağırlıklar
 - TensorFlow.js (Apache 2.0), @tonejs/midi (MIT)
+- Signalsmith Stretch (MIT): hız ve ton, değiştirilmemiş dosya ger.js
 - lamejs (LGPL 3.0): MP3 kodlayıcı, değiştirilmemiş dosya lame.js
 - STIX Two Text ve Albert Sans (SIL OFL)
