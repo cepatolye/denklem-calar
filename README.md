@@ -3,6 +3,7 @@
 Seçtiğin şarkıyı notalara ayırır, matematik denklemleriyle çizer ve yeniden çalar. Şarkıcının sesini müzikten ayırıp perdesini saniyede 200 ölçümle çizer; kaç oktav gezdiğini, en tiz ve en pes notasını gösterir.
 
 - Şarkıyı istersen 4 parçaya ayırır: şarkıcı, davul, bas, diğer çalgılar
+- Kaydı en güçlü sinüslerinin toplamıyla yeniden çalar (Σ A sin(2πft + φ)), denklemlerde o anki sayılar yazar
 - Hız ve ton değiştirme, bölüm tekrarı, akor tahmini
 - MP3, WAV, M4A, MIDI açar; başka uygulamadan "Paylaş" ile de şarkı alır
 - Her şey telefonda çalışır, şarkı hiçbir yere gönderilmez
